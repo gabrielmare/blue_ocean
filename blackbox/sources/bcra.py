@@ -1,9 +1,9 @@
 from blackbox.sources.params.params import o_params, HEADER
 from blackbox.sources.base import SourceBase
 from blackbox.sources.tools.tools import *
-from blackbox.sources.tools.exceptions import SourceAPIException
+from blackbox.sources.tools.exceptions import BlueOceanException, SourceAPIException
 
-params_bcra = o_params.get_by_source(t_get_only_module_name(__name__))
+params_bcra = o_params.get_by_source(tool_get_only_module_name(__name__))
 endpoints_bcra = params_bcra['endpoints']
 
 
@@ -21,7 +21,7 @@ class BCRA(SourceBase):
             json_response = response.json()
             if response.status_code != 200:
                 raise SourceAPIException(self.__name__, ticker, response.status_code, json_response['Message'], json_response['MessageDetail'])
-        except Exception as ex:
+        except BlueOceanException as ex:
             print(ex)
 
         return json_response
@@ -42,7 +42,7 @@ class BCRA(SourceBase):
 
         # Fixing endpoint
         data_endpoint = endpoints_bcra[ticker]
-        endpoint = t_get_full_endpoint(params_bcra['domain'], data_endpoint['url'])
+        endpoint = tool_get_full_endpoint(params_bcra['domain'], data_endpoint['url'])
 
         data = self.__make_request(endpoint, ticker)
 

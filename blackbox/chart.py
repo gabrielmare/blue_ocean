@@ -17,7 +17,6 @@ class Chart:
             for column in data_processed.columns:
                 alias = None
                 for c_ticker in data_original:
-                    # ToDo:: Review alias
                     if c_ticker['ticker'] == column:
                         alias = c_ticker.get('alias', None)
                         break

@@ -1,8 +1,12 @@
-# ToDo:: Make a specific Exception to BlueOcean to Replace Exception
-#           More specific with more data/description
+class BlueOceanException(Exception):
+    def __init__(self, value):
+        self.value = value
+
+    def __str__(self):
+        return self.value
 
 
-class SourceNotFound(Exception):
+class SourceNotFound(BlueOceanException):
     def __init__(self, value):
         self.value = value
 
@@ -10,15 +14,41 @@ class SourceNotFound(Exception):
         return str.format("{0} isn't source.", self.value)
 
 
-class TickerNotFound(Exception):
-    def __init__(self, message):
-        self.message = message
+class TickerNotFound(BlueOceanException):
+    def __init__(self, name):
+        self.value = name
 
     def __str__(self):
-        return str.format(self.message)
+        return str.format("{0} ticker not found.", self.value)
 
 
-class SourceAPIException(Exception):
+class FormatDateIncorrectException(BlueOceanException):
+    def __init__(self, date):
+        self.date = date
+
+    def __str__(self):
+        return str.format("Incorrect configured format date:: {0}", self.date)
+
+
+class ReturnValueAPINasdaqException(BlueOceanException):
+    def __init__(self, value):
+        self.value = value
+
+    def __str__(self):
+        pass
+
+
+class NotAllowedDataException(BlueOceanException):
+    __extra_data = ' Check config.'
+
+    def __init__(self, value):
+        self.value = value + self.__extra_data
+
+    def __str__(self):
+        pass
+
+
+class SourceAPIException(BlueOceanException):
 
     def __init__(self, source, ticker, code, message, description):
         self.source = source
@@ -44,21 +74,3 @@ class SourceAPIException(Exception):
         return output
 
 
-class FormatDateIncorrectException(Exception):
-    def __init__(self, value):
-        self.value = value
-
-    def __str__(self):
-        return str.format("Incorrect configured format date:: {0}", self.value)
-
-
-class ReturnValueAPINasdaqException(Exception):
-    def __init__(self, value):
-        self.value = value
-
-
-class NotAllowedDataException(Exception):
-    __extra_data = ' Check config.'
-
-    def __init__(self, value):
-        self.value = value + self.__extra_data

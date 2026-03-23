@@ -1,9 +1,9 @@
 from blackbox.sources.params.params import o_params, HEADER
 from blackbox.sources.base import SourceBase
 from blackbox.sources.tools.tools import *
-from blackbox.sources.tools.exceptions import SourceAPIException, NotAllowedDataException
+from blackbox.sources.tools.exceptions import BlueOceanException, SourceAPIException, NotAllowedDataException
 
-params_nasdaq = o_params.get_by_source(t_get_only_module_name(__name__))
+params_nasdaq = o_params.get_by_source(tool_get_only_module_name(__name__))
 endpoints_nasdaq = params_nasdaq['endpoints']
 
 
@@ -17,11 +17,11 @@ class Nasdaq(SourceBase):
             response = requests.get(endpoint, headers=HEADER)
             json_response = response.json()
             if response.status_code != 200 or json_response['status']['rCode'] != 200:
-                first_status = json_response['status'][0]
-                raise SourceAPIException(self.__name__, ticker, response.status_code, first_status['bCodeMessage'],
-                                         first_status['errorMessage'])
+                # first_status = json_response['status'][0]
+                first_status = json_response['status']['bCodeMessage'][0]
+                raise SourceAPIException(self.__name__, ticker, response.status_code, first_status['code'], first_status['errorMessage'])
             json_response = json_response['data']
-        except Exception as m:
+        except BlueOceanException as m:
             pass
             # if json_response and json_response['status']:
             #     # m = f"status: {json_response['status']['rCode']} - message: {json_response['status']['bCodeMessage'][0]['errorMessage']}"
@@ -45,15 +45,21 @@ class Nasdaq(SourceBase):
 
     def __standarize_fields_v2(self, data, fields_input_output):
         response = {}
-        for field_input, field_output_tuple in fields_input_output.items():
-            output_name, output_convert_to = field_output_tuple[0], field_output_tuple[1]
-            # value = Nasdaq.__get_recursive_value_v2(data, field_input)
-            value = data[field_input]
-            response[output_name] = t_cast_value(value, output_convert_to)
-        return response
+        try:
+            for field_input, field_output_tuple in fields_input_output.items():
+                output_name, output_convert_to = field_output_tuple[0], field_output_tuple[1]
+                # value = Nasdaq.__get_recursive_value_v2(data, field_input)
+                value = data[field_input]
+                if str(value).upper() == 'NA':
+                    raise BlueOceanException(f'The field "{field_input}" contains value "{value}"')
+                response[output_name] = tool_cast_value(value, output_convert_to)
+
+        except BlueOceanException as BOE:
+            print(BOE)
+        finally:
+            return response
 
     def list(self, type_asset: str = None):
-        # ToDo:: Change dict_response for obj list, same format response with historical method
         list_response = []
 
         data_endpoint = endpoints_nasdaq['list']
@@ -61,19 +67,20 @@ class Nasdaq(SourceBase):
             raise NotAllowedDataException('The type asset ' + type_asset + '.')
 
         data_endpoint = data_endpoint[type_asset]
-        endpoint = t_get_full_endpoint(params_nasdaq['domain'], data_endpoint['url'], data_endpoint['query'])
+        endpoint = tool_get_full_endpoint(params_nasdaq['domain'], data_endpoint['url'], data_endpoint['query'])
 
         data = self.__make_request(endpoint, type_asset)
 
         if data:
             # Limpieza general de datos
-            data_clean_json = t_clear_data(data, params_nasdaq['characters_not_allowed'])
+            data_clean_json = tool_clear_data(data, params_nasdaq['characters_not_allowed'])
             rows = self.__get_recursive_value_v2(data_clean_json, data_endpoint['output_data_root'])
             for row in rows:
                 custom_fields = self.__standarize_fields_v2(row, data_endpoint['fields_input_output_V2'])
                 if custom_fields:
                     list_response.append({'ticker': custom_fields['ticker'], 'name': custom_fields['name'],
-                                          'close': custom_fields['close'], 'source': self.__name__})
+                                          'close': custom_fields['close'], 'capitalization': custom_fields['capitalization'],
+                                          'volume': custom_fields['volume'], 'source': self.__name__})
 
         return list_response
 
@@ -84,19 +91,17 @@ class Nasdaq(SourceBase):
 
         # Fixing endpoint
         data_endpoint = endpoints_nasdaq['historical']
-        start_date, end_date = t_get_dates(dates, params_nasdaq['format_date_request'])
+        start_date, end_date = tool_get_dates(dates, params_nasdaq['format_date_request'])
         url = data_endpoint['url'].replace('TICKER', ticker)
         query = data_endpoint['query'].replace('TYPE_ASSET', type_asset) \
             .replace('FROM_DATE', start_date).replace('TO_DATE', end_date).replace('LIMIT', str(params_nasdaq['limit']))
-        endpoint = t_get_full_endpoint(params_nasdaq['domain'], url, query)
+        endpoint = tool_get_full_endpoint(params_nasdaq['domain'], url, query)
 
         data = self.__make_request(endpoint, ticker)
 
-        # if data and data[data_endpoint['output_data_root']]:
         if data:
             # Limpieza general de datos
-            # rows = json.loads(t_clear_text(json.dumps(data[data_endpoint['output_data_root']]['rows'])))
-            data_clean_json = t_clear_data(data, params_nasdaq['characters_not_allowed'])
+            data_clean_json = tool_clear_data(data, params_nasdaq['characters_not_allowed'])
             rows = self.__get_recursive_value_v2(data_clean_json, data_endpoint['output_data_root'])
             for row in rows:
                 standarize_fields = self.__standarize_fields_v2(row, data_endpoint['fields_input_output_V2'])

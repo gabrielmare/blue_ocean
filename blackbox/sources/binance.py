@@ -1,11 +1,9 @@
-import json
-
 from blackbox.sources.params.params import o_params, HEADER
 from blackbox.sources.base import SourceBase
 from blackbox.sources.tools.tools import *
-from blackbox.sources.tools.exceptions import SourceAPIException, TickerNotFound
+from blackbox.sources.tools.exceptions import BlueOceanException, TickerNotFound
 
-params_binance = o_params.get_by_source(t_get_only_module_name(__name__))
+params_binance = o_params.get_by_source(tool_get_only_module_name(__name__))
 endpoints_binance = params_binance['endpoints']
 
 
@@ -23,33 +21,40 @@ class Binance(SourceBase):
             #     raise SourceAPIException(self.__name__, ticker, response.status_code, first_status['bCodeMessage'],
             #                              first_status['errorMessage'])
             # json_response = json_response['data']
-        except Exception as m:
-            print(f"No tan rapido cerebrito:: {ticker}", m)
+        except BlueOceanException as m:
+            print(f"Wait! No tan rapido:: {ticker}", m)
 
         return list_response
 
     def list(self, type_asset: str = None):
+
         list_response = []
         take = 1000
+        response = None
+        try:
+            endpoint_params = params_binance['endpoints']['list']
 
-        endpoint_params = params_binance['endpoints']['list']
+            for start in range(1, 10):
+                skip = start if start == 1 else ((start - 1) * take) + 1
+                query = endpoint_params['query'].replace('START', str(skip)).replace('LIMIT', str(take))
+                endpoint = tool_get_full_endpoint(params_binance['domain'], endpoint_params['url'], query)
 
-        for start in range(1, 10):
-            skip = start if start == 1 else ((start - 1) * take) + 1
-            query = endpoint_params['query'].replace('START', str(skip)).replace('LIMIT', str(take))
-            endpoint = t_get_full_endpoint(params_binance['domain'], endpoint_params['url'], query)
+                response = requests.get(endpoint, headers=HEADER)
+                json_response = response.json()
+                json_response = json_response['data']['body']['data']
 
-            response = requests.get(endpoint, headers=HEADER)
-            json_response = response.json()
-            json_response = json_response['data']['body']['data']
+                if not response or response.status_code != 200:
+                    print("status:: ", response.status_code)
+                    break
 
-            if not response or response.status_code != 200:
-                print("status:: ", response.status_code)
-                break
-
-            for data in json_response:
-                list_response.append({'ticker': data['symbol'], 'name': data['slug'].replace("'", "").replace('"', ''),
-                                      'close': float(data['quote']['USD']['price']), 'source': self.__name__})
+                for data in json_response:
+                    list_response.append({'ticker': data['symbol'],
+                                          'name': data['slug'].replace("'", "").replace('"', ''),
+                                          'close': float(data['quote']['USD']['price']),
+                                          'source': self.__name__})
+        except BlueOceanException as ex:
+            print(response)
+            print("Error:: ", ex)
 
         return list_response
 
@@ -65,7 +70,7 @@ class Binance(SourceBase):
         query = endpoint_params['query'].replace('PERIODS', str(dates['periods'])) \
             .replace('TICKER', ticker).replace('TIMEFRAME', str(timeframe))
 
-        endpoint = t_get_full_endpoint(params_binance['domain'], endpoint_params['url'], query)
+        endpoint = tool_get_full_endpoint(params_binance['domain'], endpoint_params['url'], query)
 
         data_list = self.__make_request(endpoint, ticker)
 
@@ -77,7 +82,7 @@ class Binance(SourceBase):
             raise TickerNotFound(data_list['msg'])
 
         for item in data_list:
-            response.append({'date': t_epoch_to_str(str(item[0])[0:10]),
+            response.append({'date': tool_epoch_to_str(str(item[0])[0:10]),
                              'open': float(item[1]),
                              'high': float(item[2]),
                              'low': float(item[3]),

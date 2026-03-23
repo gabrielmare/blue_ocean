@@ -25,6 +25,7 @@ class Ticker:
     def historical(self, dates: dict = None, optionals: dict = None):
         # Si no tengo los datos historic del ticker, los busco por la fuente
         if not self.data:
+            # print('ticker:: ' + self.name)
             self.data = self.source.historical(self.name, dates=dates, optionals=optionals)
 
         return self.data
@@ -36,16 +37,17 @@ class Ticker:
             if not self.data:
                 self.historical(dates, optionals)
 
-            # Teniendo el historio de datos puedo generar el dataframe
-            self.dataframe = pandas.DataFrame(self.data)
-            # Conversion de fecha de string a Datetime
-            self.dataframe['date'] = pandas.to_datetime(self.dataframe['date'], format=PARAMS_BY_SOURCE[self.id_source]['format_date_response'], utc=False)
-            self.dataframe.set_index(keys=['date'], drop=True, inplace=True)
-            self.dataframe.index.name = 'date'
-            # Elimino los posibles indices duplicados
-            self.dataframe = self.dataframe.groupby(self.dataframe.index).first()
-            # Por defecto, ordenamiento de fecha ascendente.
-            self.dataframe.sort_index(ascending=True, inplace=True)
+            if self.data:
+                # Teniendo el historio de datos puedo generar el dataframe
+                self.dataframe = pandas.DataFrame(self.data)
+                # Conversion de fecha de string a Datetime
+                self.dataframe['date'] = pandas.to_datetime(self.dataframe['date'], format=PARAMS_BY_SOURCE[self.id_source]['format_date_response'], utc=False)
+                self.dataframe.set_index(keys=['date'], drop=True, inplace=True)
+                self.dataframe.index.name = 'date'
+                # Elimino los posibles indices duplicados
+                self.dataframe = self.dataframe.groupby(self.dataframe.index).first()
+                # Por defecto, ordenamiento de fecha ascendente.
+                self.dataframe.sort_index(ascending=True, inplace=True)
 
         return self.dataframe
 
