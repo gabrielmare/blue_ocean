@@ -1,0 +1,16 @@
+.idea/
+.venv/
+venv/
+
+__pycache__/
+
+scripts/
+w_web/
+toolbox/
+lagoon/
+
+plots/
+
+
+config.py
+sources.py
